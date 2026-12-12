@@ -11,13 +11,17 @@ function isAdminPath(): boolean {
 }
 
 export function App() {
-  const { config } = useWeddingConfig();
+  const config = useWeddingConfig();
 
   if (isAdminPath()) {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#EAE7E2] flex items-center justify-center font-serif-card text-[18px] text-[#6D1D46]">
+          <div
+            role="status"
+            aria-live="polite"
+            className="min-h-screen bg-studio-bg flex items-center justify-center font-serif-card text-title text-plum"
+          >
             Memuatkan Studio Eksport Admin...
           </div>
         }

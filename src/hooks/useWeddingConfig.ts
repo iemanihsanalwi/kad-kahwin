@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { WeddingConfig } from '../types/config';
 
-const FALLBACK_CONFIG: WeddingConfig = {
+const DEFAULT_CONFIG: WeddingConfig = {
   siteUrl: 'https://majlisalya.iemanalya.com',
   couple: {
     shortName1: 'Alya',
@@ -31,11 +31,11 @@ const FALLBACK_CONFIG: WeddingConfig = {
     ref: "Surah An-Naba' (78:8)",
   },
   blessings: {
-    doa: "Ya Allah Ya Rahman Ya Rahim, berkatilah majlis perkahwinan ini, limpahkanlah baraqah dan rahmat kepada kedua mempelai, kurniakanlah mereka zuriat yang soleh dan solehah serta kekalkanlah jodoh mereka hingga ke Jannah. Amin Ya Rabbal 'Alamin.",
+    doa: "Ya Allah Ya Rahman Ya Rahim, berkatilah majlis perkahwinan ini, limpahkanlah barakah dan rahmat kepada kedua mempelai, kurniakanlah mereka zuriat yang soleh dan solehah serta kekalkanlah jodoh mereka hingga ke Jannah. Amin Ya Rabbal 'Alamin.",
   },
   schedule: [
     {
-      time: '11:30 am – 4:00 pm',
+      time: '11:30 am - 4:00 pm',
       title: 'Jamuan Makan',
       note: 'Kehadiran tetamu dan jamuan makan tengah hari',
     },
@@ -49,9 +49,9 @@ const FALLBACK_CONFIG: WeddingConfig = {
     note: 'Pakaian Sopan & Tradisional',
     swatches: [
       { name: 'Plum', hex: '#6D1D46' },
-      { name: 'Olive', hex: '#3D4A26' },
-      { name: 'Ivory', hex: '#FAF9F7' },
-      { name: 'Stone', hex: '#D4CFC7' },
+      { name: 'Zaitun', hex: '#3D4A26' },
+      { name: 'Putih Gading', hex: '#FAF9F7' },
+      { name: 'Kelabu Batu', hex: '#D4CFC7' },
     ],
   },
   contacts: [
@@ -68,12 +68,22 @@ const FALLBACK_CONFIG: WeddingConfig = {
     {
       title: 'Set Pinggan Mangkuk Seramik',
       category: 'Dapur & Hidangan',
-      note: 'Warna putih gading atau stoneware neutral',
+      note: 'Warna putih gading atau seramik neutral',
     },
     {
       title: 'Periuk Nasi & Pengukus Elektrik',
       category: 'Peralatan Dapur',
       note: 'Kapasiti 1.8L untuk kegunaan harian',
+    },
+    {
+      title: 'Set Cadar & Selimut Kapas',
+      category: 'Bilik Tidur',
+      note: 'Saiz Ratu, warna krim, zaitun lembut atau putih',
+    },
+    {
+      title: 'Sejadah & Telekung Hantaran',
+      category: 'Ibadah',
+      note: 'Kain kapas lembut dan selesa',
     },
   ],
   admin: {
@@ -81,9 +91,8 @@ const FALLBACK_CONFIG: WeddingConfig = {
   },
 };
 
-export function useWeddingConfig(): { config: WeddingConfig; loaded: boolean } {
-  const [config, setConfig] = useState<WeddingConfig>(FALLBACK_CONFIG);
-  const [loaded, setLoaded] = useState(false);
+export function useWeddingConfig(): WeddingConfig {
+  const [config, setConfig] = useState<WeddingConfig>(DEFAULT_CONFIG);
 
   useEffect(() => {
     let active = true;
@@ -98,10 +107,7 @@ export function useWeddingConfig(): { config: WeddingConfig; loaded: boolean } {
         }
       })
       .catch(() => {
-        // Keep verified fallback config if offline or previewing without network
-      })
-      .finally(() => {
-        if (active) setLoaded(true);
+        // Retain local fallback config cleanly when offline
       });
 
     return () => {
@@ -109,5 +115,5 @@ export function useWeddingConfig(): { config: WeddingConfig; loaded: boolean } {
     };
   }, []);
 
-  return { config, loaded };
+  return config;
 }

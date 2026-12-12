@@ -489,7 +489,7 @@ export function qrMatrixToSvg(qr: QrMatrix, options: QrSvgOptions = {}): string 
   }
 
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="QR Code Lokasi Majlis">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="Kod QR Lokasi Majlis">` +
     `<rect width="${total}" height="${total}" fill="${bg}"/>` +
     `<path d="${parts.join('')}" fill="${fg}"/>` +
     `</svg>`
@@ -500,4 +500,18 @@ export function generateQrSvg(text: string, options: QrSvgOptions = {}): string 
   const safeText = text.trim() || 'https://majlisalya.iemanalya.com';
   const qr = encodeQrMatrix(safeText, options.ecc ?? 'M');
   return qrMatrixToSvg(qr, options);
+}
+
+export function generateQrSvgSafe(
+  text: string,
+  options: QrSvgOptions = {},
+): { svg: string | null; error: string | null } {
+  try {
+    return { svg: generateQrSvg(text, options), error: null };
+  } catch {
+    return {
+      svg: null,
+      error: 'Pautan terlalu panjang untuk dijana sebagai kod QR.',
+    };
+  }
 }

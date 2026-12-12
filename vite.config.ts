@@ -4,23 +4,19 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    exclude: ['html2canvas', 'dompurify', 'canvg'],
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
+      external: ['html2canvas', 'dompurify', 'canvg'],
       output: {
         manualChunks: {
-          'three-vendor': [
-            'three',
-            '@react-three/fiber',
-            '@react-three/drei',
-            '@react-three/postprocessing',
-            'postprocessing'
-          ],
-          gsap: ['gsap'],
-          'export-vendor': ['jspdf', 'html-to-image']
-        }
-      }
-    }
-  }
+          'export-vendor': ['jspdf', 'html-to-image'],
+        },
+      },
+    },
+  },
 });

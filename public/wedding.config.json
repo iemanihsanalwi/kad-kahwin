@@ -28,11 +28,11 @@
     "ref": "Surah An-Naba' (78:8)"
   },
   "blessings": {
-    "doa": "Ya Allah Ya Rahman Ya Rahim, berkatilah majlis perkahwinan ini, limpahkanlah baraqah dan rahmat kepada kedua mempelai, kurniakanlah mereka zuriat yang soleh dan solehah serta kekalkanlah jodoh mereka hingga ke Jannah. Amin Ya Rabbal 'Alamin."
+    "doa": "Ya Allah Ya Rahman Ya Rahim, berkatilah majlis perkahwinan ini, limpahkanlah barakah dan rahmat kepada kedua mempelai, kurniakanlah mereka zuriat yang soleh dan solehah serta kekalkanlah jodoh mereka hingga ke Jannah. Amin Ya Rabbal 'Alamin."
   },
   "schedule": [
     {
-      "time": "11:30 am – 4:00 pm",
+      "time": "11:30 am - 4:00 pm",
       "title": "Jamuan Makan",
       "note": "Kehadiran tetamu dan jamuan makan tengah hari"
     },
@@ -46,9 +46,9 @@
     "note": "Pakaian Sopan & Tradisional",
     "swatches": [
       { "name": "Plum", "hex": "#6D1D46" },
-      { "name": "Olive", "hex": "#3D4A26" },
-      { "name": "Ivory", "hex": "#FAF9F7" },
-      { "name": "Stone", "hex": "#D4CFC7" }
+      { "name": "Zaitun", "hex": "#3D4A26" },
+      { "name": "Putih Gading", "hex": "#FAF9F7" },
+      { "name": "Kelabu Batu", "hex": "#D4CFC7" }
     ]
   },
   "contacts": [
@@ -65,7 +65,7 @@
     {
       "title": "Set Pinggan Mangkuk Seramik",
       "category": "Dapur & Hidangan",
-      "note": "Warna putih gading atau stoneware neutral"
+      "note": "Warna putih gading atau seramik neutral"
     },
     {
       "title": "Periuk Nasi & Pengukus Elektrik",
@@ -75,12 +75,12 @@
     {
       "title": "Set Cadar & Selimut Kapas",
       "category": "Bilik Tidur",
-      "note": "Saiz Queen, warna krim, zaitun lembut atau putih"
+      "note": "Saiz Ratu, warna krim, zaitun lembut atau putih"
     },
     {
       "title": "Sejadah & Telekung Hantaran",
       "category": "Ibadah",
-      "note": "Material kapas lembut dan selesa"
+      "note": "Kain kapas lembut dan selesa"
     }
   ],
   "admin": {

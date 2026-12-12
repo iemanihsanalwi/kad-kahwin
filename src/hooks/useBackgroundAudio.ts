@@ -4,56 +4,40 @@ const BGM_SRC = '/audio/wedding-bgm.mp3?v=3';
 
 export interface BackgroundAudioState {
   isPlaying: boolean;
-  isMuted: boolean;
   isAvailable: boolean;
-  toggleMute: () => void;
+  errorMessage: string | null;
+  toggleAudio: () => void;
 }
 
 export function useBackgroundAudio(): BackgroundAudioState {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
   const [isAvailable, setIsAvailable] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const audio = new Audio(BGM_SRC);
+    const audio = new Audio();
+    audio.src = BGM_SRC;
     audio.loop = true;
-    audio.preload = 'auto';
+    audio.preload = 'none';
     audio.volume = 0.55;
     audioRef.current = audio;
 
     let disposed = false;
-    let waitingFirstGesture = false;
-
-    const cleanupGesture = () => {
-      if (!waitingFirstGesture) return;
-      waitingFirstGesture = false;
-      window.removeEventListener('pointerdown', handleFirstTap);
-      window.removeEventListener('touchstart', handleFirstTap);
-    };
-
-    const handleFirstTap = () => {
-      cleanupGesture();
-      if (disposed || audio.muted) return;
-      audio
-        .play()
-        .then(() => {
-          if (!disposed) setIsPlaying(true);
-        })
-        .catch(() => {
-          // Stay silent without throwing if file unavailable or blocked
-        });
-    };
 
     const onError = () => {
       if (!disposed) {
         setIsAvailable(false);
         setIsPlaying(false);
+        setErrorMessage('Muzik latar tidak tersedia.');
       }
     };
 
     const onPlay = () => {
-      if (!disposed) setIsPlaying(true);
+      if (!disposed) {
+        setIsPlaying(true);
+        setErrorMessage(null);
+      }
     };
 
     const onPause = () => {
@@ -64,50 +48,39 @@ export function useBackgroundAudio(): BackgroundAudioState {
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
 
-    audio
-      .play()
-      .then(() => {
-        if (!disposed) setIsPlaying(true);
-      })
-      .catch((err: unknown) => {
-        if (disposed) return;
-        const name = err instanceof Error ? err.name : '';
-        if (name === 'NotAllowedError') {
-          waitingFirstGesture = true;
-          window.addEventListener('pointerdown', handleFirstTap, { passive: true, once: true });
-          window.addEventListener('touchstart', handleFirstTap, { passive: true, once: true });
-        }
-      });
-
     return () => {
       disposed = true;
-      cleanupGesture();
       audio.removeEventListener('error', onError);
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
       audio.pause();
-      audio.src = '';
+      audio.removeAttribute('src');
+      audio.load();
       audioRef.current = null;
     };
   }, []);
 
-  const toggleMute = useCallback(() => {
+  const toggleAudio = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || !isAvailable) return;
 
-    if (audio.muted || audio.paused) {
+    if (audio.paused) {
       audio.muted = false;
-      setIsMuted(false);
       audio
         .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false));
+        .then(() => {
+          setIsPlaying(true);
+          setErrorMessage(null);
+        })
+        .catch(() => {
+          setIsPlaying(false);
+          setErrorMessage('Tidak dapat memainkan muzik latar.');
+        });
     } else {
-      audio.muted = true;
-      setIsMuted(true);
+      audio.pause();
       setIsPlaying(false);
     }
-  }, []);
+  }, [isAvailable]);
 
-  return { isPlaying, isMuted, isAvailable, toggleMute };
+  return { isPlaying, isAvailable, errorMessage, toggleAudio };
 }

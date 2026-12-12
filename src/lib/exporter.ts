@@ -1,12 +1,10 @@
-import { toCanvas } from 'html-to-image';
+import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 
 export type ExportImageFormat = 'png' | 'jpeg';
 export type ExportPdfFormat = '9x16' | 'a6';
 
 export interface CapturedFrame {
-  label: string;
-  id: string;
   dataUrl: string;
 }
 
@@ -24,13 +22,29 @@ export async function waitForRenderSettle(): Promise<void> {
   await nextAnimationFrame();
 }
 
-export async function captureCompositeFrame(
-  webglCanvas: HTMLCanvasElement,
+export async function prepareFontEmbedCss(overlayEl: HTMLElement): Promise<string | undefined> {
+  try {
+    return await getFontEmbedCSS(overlayEl);
+  } catch {
+    return undefined;
+  }
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Gagal memuatkan imej latar adegan.'));
+    img.src = src;
+  });
+}
+
+export async function captureSceneComposite(
+  sceneSrc: string,
   overlayEl: HTMLElement,
   format: ExportImageFormat = 'png',
+  fontEmbedCSS?: string,
 ): Promise<string> {
-  await waitForRenderSettle();
-
   const targetWidth = 1080;
   const targetHeight = 1920;
 
@@ -40,12 +54,31 @@ export async function captureCompositeFrame(
 
   const ctx = outCanvas.getContext('2d');
   if (!ctx) {
-    throw new Error('2D canvas context unavailable');
+    throw new Error('Pelayar tidak menyokong penjanaan imej.');
   }
+
+  const bgImage = await loadImage(sceneSrc);
 
   ctx.fillStyle = '#FAF9F7';
   ctx.fillRect(0, 0, targetWidth, targetHeight);
-  ctx.drawImage(webglCanvas, 0, 0, targetWidth, targetHeight);
+
+  // Draw background image with exact object-fit: cover math
+  const srcRatio = bgImage.naturalWidth / Math.max(1, bgImage.naturalHeight);
+  const dstRatio = targetWidth / targetHeight;
+  let drawW = targetWidth;
+  let drawH = targetHeight;
+  let drawX = 0;
+  let drawY = 0;
+
+  if (srcRatio > dstRatio) {
+    drawW = targetHeight * srcRatio;
+    drawX = (targetWidth - drawW) / 2;
+  } else if (srcRatio < dstRatio) {
+    drawH = targetWidth / srcRatio;
+    drawY = (targetHeight - drawH) / 2;
+  }
+
+  ctx.drawImage(bgImage, drawX, drawY, drawW, drawH);
 
   const overlayCanvas = await toCanvas(overlayEl, {
     width: overlayEl.clientWidth || 360,
@@ -53,6 +86,7 @@ export async function captureCompositeFrame(
     pixelRatio: 3,
     backgroundColor: 'transparent',
     cacheBust: false,
+    fontEmbedCSS,
   });
 
   ctx.drawImage(overlayCanvas, 0, 0, targetWidth, targetHeight);
@@ -102,8 +136,7 @@ export function exportMultiPagePdf(
     if (paper === '9x16') {
       doc.addImage(frame.dataUrl, imgType, 0, 0, pageWidth, pageHeight, undefined, 'FAST');
     } else {
-      // Fit 9:16 cleanly inside A6 (105x148mm) with zero distortion on #FAF9F7 cotton paper
-      const fitWidth = (pageHeight * 9) / 16; // 83.25mm
+      const fitWidth = (pageHeight * 9) / 16;
       const offsetX = (pageWidth - fitWidth) / 2;
       doc.addImage(frame.dataUrl, imgType, offsetX, 0, fitWidth, pageHeight, undefined, 'FAST');
     }
