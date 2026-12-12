@@ -1,0 +1,660 @@
+:root {
+  --plum: #6D1D46;
+  --olive: #3D4A26;
+  --charcoal: #2B2B2B;
+  --white: #FFFFFF;
+  --studio-bg: #EAE7E2;
+  --studio-border: #D4CFC7;
+
+  --font-script: "Bonheur Royale", cursive;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Lora', Georgia, serif;
+  --font-sans: 'Montserrat', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--studio-bg);
+  color: var(--charcoal);
+  font-family: var(--font-sans);
+}
+
+/* ============================================================
+   SCREEN PREVIEW CHROME (Non-Printing)
+   ============================================================ */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--studio-border);
+  padding: 12px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.toolbar-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toolbar-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--plum);
+  letter-spacing: 0.02em;
+}
+
+.toolbar-sub {
+  font-size: 11px;
+  color: #5C5750;
+  letter-spacing: 0.02em;
+}
+
+.toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mode-group {
+  display: inline-flex;
+  background: #F2EFEA;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--studio-border);
+  gap: 2px;
+}
+
+.mode-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--charcoal);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 7px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mode-btn:hover {
+  background: rgba(109, 29, 70, 0.08);
+}
+
+.mode-btn.is-active {
+  background: var(--plum);
+  color: var(--white);
+  font-weight: 600;
+}
+
+.print-btn {
+  appearance: none;
+  border: none;
+  background: var(--plum);
+  color: var(--white);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 6px rgba(109, 29, 70, 0.25);
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.print-btn:hover {
+  filter: brightness(1.08);
+}
+
+.print-btn:active {
+  transform: translateY(1px);
+}
+
+.workspace {
+  padding: 28px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.print-hint {
+  margin-bottom: 18px;
+  font-size: 11.5px;
+  color: #5C5750;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--studio-border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  text-align: center;
+}
+
+/* Mode visibility on screen & print */
+.stage {
+  display: none;
+}
+
+body[data-print-mode="a6"] .a6-stage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+body[data-print-mode="a4-duplex"] .a4-duplex-stage,
+body[data-print-mode="a4-mixed"] .a4-mixed-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+.card-wrap,
+.sheet-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-caption {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #6B655E;
+}
+
+.card-wrap > .card {
+  box-shadow: 0 14px 34px rgba(34, 24, 28, 0.16), 0 2px 6px rgba(34, 24, 28, 0.08);
+}
+
+.sheet-wrap > .a4-sheet {
+  box-shadow: 0 14px 36px rgba(34, 24, 28, 0.16), 0 2px 8px rgba(34, 24, 28, 0.08);
+}
+
+/* ============================================================
+   CARD BASE (Exact A6: 105mm x 148mm)
+   ============================================================ */
+.card {
+  width: 105mm;
+  height: 148mm;
+  position: relative;
+  overflow: hidden;
+  background: #FAF9F7;
+  flex-shrink: 0;
+}
+
+.card-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.card-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+/* ============================================================
+   FRONT CARD
+   ============================================================ */
+.front-content {
+  padding: 40mm 6mm 14mm 42mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+
+.front-header {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 13.5pt;
+  color: var(--olive);
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+
+.front-names {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: -1mm;
+}
+
+.couple-name {
+  font-family: "Bonheur Royale", cursive;
+  font-style: normal;
+  font-weight: 400;
+  font-synthesis: none;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  font-size: 38pt;
+  line-height: 1.05;
+  letter-spacing: 0;
+  color: var(--olive);
+  padding: 0 1.5mm;
+}
+
+.couple-and {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 12.5pt;
+  color: var(--olive);
+  margin: 0.8mm 0 1.8mm;
+}
+
+.front-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.date-day {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 11pt;
+  letter-spacing: 0.06em;
+  color: var(--charcoal);
+}
+
+.date-full {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 11.8pt;
+  letter-spacing: 0.05em;
+  color: var(--charcoal);
+  margin-top: 0.8mm;
+}
+
+.front-quote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 51mm;
+}
+
+.quote-text {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 8.8pt;
+  line-height: 1.32;
+  color: var(--charcoal);
+  margin: 0;
+}
+
+.quote-ref {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 7.4pt;
+  color: var(--olive);
+  letter-spacing: 0.04em;
+  margin-top: 1.2mm;
+}
+
+/* ============================================================
+   BACK CARD
+   ============================================================ */
+.back-content {
+  padding: 20.5mm 11mm 15mm 11mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.back-greeting {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 9.2pt;
+  line-height: 1.18;
+  color: var(--charcoal);
+}
+
+.back-parents {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 9.4pt;
+  line-height: 1.22;
+  letter-spacing: 0.03em;
+  color: var(--charcoal);
+  margin-top: 2.3mm;
+}
+
+.parents-amp {
+  display: block;
+  font-size: 7.8pt;
+  margin: 0.2mm 0;
+}
+
+.back-invite {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 6.7pt;
+  line-height: 1.34;
+  color: var(--charcoal);
+  margin-top: 2.2mm;
+  max-width: 51mm;
+}
+
+.guest-pill {
+  width: 72%;
+  height: 5mm;
+  border-radius: 999px;
+  background: var(--plum);
+  margin: 2.6mm auto 2.2mm;
+  flex-shrink: 0;
+}
+
+.back-subline {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 6.8pt;
+  line-height: 1.3;
+  color: var(--charcoal);
+}
+
+.back-couple {
+  margin: 2.1mm 0 2.4mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.full-name {
+  font-family: "Bonheur Royale", cursive;
+  font-style: normal;
+  font-weight: 400;
+  font-synthesis: none;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  font-size: 21pt;
+  line-height: 1.12;
+  letter-spacing: 0;
+  color: var(--olive);
+  white-space: nowrap;
+}
+
+.couple-connector {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 8.2pt;
+  color: var(--charcoal);
+  margin: 0.5mm 0 0.7mm;
+}
+
+/* Info & QR Card */
+.info-card {
+  width: 75mm;
+  border-radius: 10px;
+  background: var(--plum);
+  color: var(--white);
+  padding: 2.6mm 3mm;
+  display: flex;
+  align-items: stretch;
+  text-align: left;
+}
+
+.info-qr-col {
+  flex: 0 0 38%;
+  padding-right: 2.5mm;
+  border-right: 0.6pt solid rgba(255, 255, 255, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-frame {
+  width: 17.5mm;
+  height: 17.5mm;
+  background: var(--white);
+  padding: 1.1mm;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-frame svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qr-caption {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 6.7pt;
+  line-height: 1.15;
+  color: var(--white);
+  margin-top: 1.1mm;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.info-details-col {
+  flex: 1;
+  min-width: 0;
+  padding-left: 2.8mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.info-label {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 6pt;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.92);
+  margin-bottom: 0.5mm;
+}
+
+.info-value {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 6.2pt;
+  line-height: 1.3;
+  color: var(--white);
+}
+
+.info-venue {
+  font-weight: 600;
+}
+
+.info-divider {
+  width: 100%;
+  height: 0.5pt;
+  background: rgba(255, 255, 255, 0.65);
+  margin: 1.6mm 0;
+}
+
+/* Contacts */
+.back-contacts {
+  margin-top: 2.5mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.contacts-heading {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 6.6pt;
+  letter-spacing: 0.04em;
+  color: var(--plum);
+  margin-bottom: 0.7mm;
+}
+
+.contact-line {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 7.7pt;
+  line-height: 1.28;
+  color: var(--charcoal);
+  white-space: nowrap;
+}
+
+/* ============================================================
+   4-UP A4 IMPOSITION SHEET (210mm x 297mm)
+   ============================================================ */
+.a4-sheet {
+  width: 210mm;
+  height: 297mm;
+  padding: 0.5mm 0;
+  background: var(--white);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.a4-grid {
+  width: 210mm;
+  height: 296mm;
+  display: grid;
+  grid-template-columns: 105mm 105mm;
+  grid-template-rows: 148mm 148mm;
+}
+
+.crop-marks-overlay {
+  position: absolute;
+  inset: 0;
+  width: 210mm;
+  height: 297mm;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* ============================================================
+   PRINT RULES
+   ============================================================ */
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+  }
+
+  .toolbar,
+  .print-hint,
+  .preview-caption {
+    display: none !important;
+  }
+
+  .workspace {
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .card-wrap,
+  .sheet-wrap {
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    display: block !important;
+  }
+
+  .card-wrap > .card,
+  .sheet-wrap > .a4-sheet {
+    box-shadow: none !important;
+  }
+
+  /* Print Mode: A6 Single (2 exact A6 pages) */
+  body[data-print-mode="a6"] .a6-stage {
+    display: block !important;
+  }
+
+  body[data-print-mode="a6"] .a4-duplex-stage,
+  body[data-print-mode="a6"] .a4-mixed-stage {
+    display: none !important;
+  }
+
+  body[data-print-mode="a6"] .a6-stage .card-wrap {
+    width: 105mm;
+    height: 148mm;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  body[data-print-mode="a6"] .a6-stage .card-wrap:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* Print Mode: 4-up A4 Duplex (2 exact A4 pages) */
+  body[data-print-mode="a4-duplex"] .a4-duplex-stage {
+    display: block !important;
+  }
+
+  body[data-print-mode="a4-duplex"] .a6-stage,
+  body[data-print-mode="a4-duplex"] .a4-mixed-stage {
+    display: none !important;
+  }
+
+  body[data-print-mode="a4-duplex"] .a4-duplex-stage .sheet-wrap {
+    width: 210mm;
+    height: 297mm;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  body[data-print-mode="a4-duplex"] .a4-duplex-stage .sheet-wrap:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* Print Mode: 4-up A4 Mixed Test (1 exact A4 page) */
+  body[data-print-mode="a4-mixed"] .a4-mixed-stage {
+    display: block !important;
+  }
+
+  body[data-print-mode="a4-mixed"] .a6-stage,
+  body[data-print-mode="a4-mixed"] .a4-duplex-stage {
+    display: none !important;
+  }
+
+  body[data-print-mode="a4-mixed"] .a4-mixed-stage .sheet-wrap {
+    width: 210mm;
+    height: 297mm;
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

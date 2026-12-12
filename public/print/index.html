@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kad Kahwin Alya &amp; Ieman — A6 Print Ready</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,500;1,600&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link href="https://fonts.googleapis.com/css2?family=Bonheur+Royale&display=swap" rel="stylesheet" />
+
+  <style id="print-page-style">@page { size: 105mm 148mm; margin: 0; }</style>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="qr.js"></script>
+</head>
+<body data-print-mode="a6">
+  <header class="toolbar">
+    <div class="toolbar-brand">
+      <div class="toolbar-title">Walimatul Urus · Alya &amp; Ieman</div>
+      <div class="toolbar-sub">A6 Portrait (105 × 148 mm) · Print-Ready Front &amp; Back</div>
+    </div>
+
+    <div class="toolbar-controls">
+      <div class="mode-group" role="tablist" aria-label="Print layout mode">
+        <button type="button" class="mode-btn is-active" data-mode="a6">A6 Single (2 Pages)</button>
+        <button type="button" class="mode-btn" data-mode="a4-duplex">4-up A4 Duplex (2 Sheets)</button>
+        <button type="button" class="mode-btn" data-mode="a4-mixed">4-up A4 Test (1 Sheet)</button>
+      </div>
+      <button type="button" class="print-btn" id="print-btn">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="print-hint" id="print-hint">
+      Print settings: Paper <strong>A6</strong> · Margins <strong>None</strong> · Scale <strong>100%</strong> · Background graphics <strong>On</strong>
+    </div>
+
+    <!-- Mode 1: Side-by-side Front & Back (Prints as 2 exact A6 pages) -->
+    <section class="stage a6-stage" id="a6-stage" aria-label="A6 Card Preview"></section>
+
+    <!-- Mode 2: 4-up A4 Duplex (Sheet 1 = 4x Front, Sheet 2 = 4x Back) -->
+    <section class="stage a4-duplex-stage" id="a4-duplex-stage" aria-label="4-up A4 Duplex Imposition"></section>
+
+    <!-- Mode 3: 4-up A4 Test (1 Sheet: 2x Front top, 2x Back bottom) -->
+    <section class="stage a4-mixed-stage" id="a4-mixed-stage" aria-label="4-up A4 Mixed Test Sheet"></section>
+  </main>
+
+  <!-- Card Templates -->
+  <template id="tpl-front-card">
+    <article class="card card-front">
+      <img class="card-bg" src="assets/front-bg.jpeg" alt="" />
+      <div class="card-content front-content">
+        <div class="front-header">Walimatul Urus</div>
+
+        <div class="front-names">
+          <div class="couple-name" data-field="shortName1"></div>
+          <div class="couple-and">dan</div>
+          <div class="couple-name" data-field="shortName2"></div>
+        </div>
+
+        <div class="front-date">
+          <div class="date-day" data-field="frontDay"></div>
+          <div class="date-full" data-field="frontDate"></div>
+        </div>
+
+        <div class="front-quote">
+          <p class="quote-text" data-field="quoteText"></p>
+          <div class="quote-ref" data-field="quoteRef"></div>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <template id="tpl-back-card">
+    <article class="card card-back">
+      <img class="card-bg" src="assets/back-bg.jpeg" alt="" />
+      <div class="card-content back-content">
+        <div class="back-greeting">
+          Assalamualaikum WBT<br />
+          dan Salam Sejahtera
+        </div>
+
+        <div class="back-parents">
+          <span data-field="parent1"></span>
+          <span class="parents-amp">&amp;</span>
+          <span data-field="parent2"></span>
+        </div>
+
+        <div class="back-invite">
+          Menjemput yang berbahagia<br />
+          Dato&apos; / Datin / Tuan / Puan / Encik / Cik
+        </div>
+
+        <div class="guest-pill" aria-hidden="true"></div>
+
+        <div class="back-subline">
+          serta keluarga ke majlis perkahwinan <span data-field="relationship"></span> kami
+        </div>
+
+        <div class="back-couple">
+          <div class="full-name" data-field="fullName1"></div>
+          <div class="couple-connector">dengan pilihan hatinya</div>
+          <div class="full-name" data-field="fullName2"></div>
+        </div>
+
+        <div class="info-card">
+          <div class="info-qr-col">
+            <div class="qr-frame" data-slot="qr"></div>
+            <div class="qr-caption">Scan Lokasi Majlis</div>
+          </div>
+
+          <div class="info-details-col">
+            <div class="info-label">Tarikh &amp; Masa :</div>
+            <div class="info-value">
+              <span data-field="backDate"></span><br />
+              <span data-field="backTime"></span>
+            </div>
+
+            <div class="info-divider"></div>
+
+            <div class="info-label">Lokasi Majlis :</div>
+            <div class="info-value">
+              <span class="info-venue" data-field="venueName"></span><br />
+              <span data-field="venueAddress"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="back-contacts">
+          <div class="contacts-heading">Hubungi :</div>
+          <div class="contact-list" data-slot="contacts"></div>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var WEDDING_DETAILS = {
+        shortName1: 'Alya',
+        shortName2: 'Ieman',
+        frontDay: 'Sabtu',
+        frontDate: '20 Mac 2027',
+        quoteText: '\u201CDan kami ciptakan kamu berpasang\u2011pasangan\u201D',
+        quoteRef: "Surah An-Naba' (78:8)",
+        parent1: 'Aziz Bin Jamiran',
+        parent2: 'Poniah Binti Selamat',
+        relationship: 'puteri',
+        fullName1: 'Alya Athirah Binti Aziz',
+        fullName2: 'Ieman Ihsan Bin Alwi',
+        backDate: 'Sabtu, 20 Mac 2027',
+        backTime: '11:30 am - 4:00 pm',
+        venueName: 'Dataran Pachitan',
+        venueAddress: 'N151, Kampung Pachitan, 71960 Port Dickson, Negeri Sembilan, Malaysia',
+        locationUrl: 'https://maps.app.goo.gl/aXYJXKk8gvvWNszP7',
+        contacts: [
+          { name: 'Aziz', role: '', phone: '010-433 0520' },
+          { name: 'Afiq', role: '', phone: '014-694 5188' },
+          { name: 'Anis', role: '', phone: '011-2643 2709' }
+        ]
+      };
+
+      var MODE_CONFIG = {
+        a6: {
+          pageRule: '@page { size: 105mm 148mm; margin: 0; }',
+          hint: 'Print settings: Paper <strong>A6</strong> · Margins <strong>None</strong> · Scale <strong>100%</strong> · Background graphics <strong>On</strong>'
+        },
+        'a4-duplex': {
+          pageRule: '@page { size: 210mm 297mm; margin: 0; }',
+          hint: 'Print settings: Paper <strong>A4</strong> · Margins <strong>None</strong> · Scale <strong>100%</strong> · Flip on long edge for double-sided'
+        },
+        'a4-mixed': {
+          pageRule: '@page { size: 210mm 297mm; margin: 0; }',
+          hint: 'Test-print sheet: 2× Front (top) + 2× Back (bottom) on <strong>A4</strong> · Margins <strong>None</strong> · Scale <strong>100%</strong>'
+        }
+      };
+
+      var qrSvgMarkup = window.QRCodeSVG.generate(WEDDING_DETAILS.locationUrl, {
+        ecc: 'M',
+        quietZone: 2,
+        color: '#000000',
+        bg: '#FFFFFF'
+      });
+
+      function populateCard(fragment) {
+        var fields = fragment.querySelectorAll('[data-field]');
+        for (var i = 0; i < fields.length; i++) {
+          var key = fields[i].getAttribute('data-field');
+          if (WEDDING_DETAILS.hasOwnProperty(key)) {
+            fields[i].textContent = WEDDING_DETAILS[key];
+          }
+        }
+
+        var qrSlot = fragment.querySelector('[data-slot="qr"]');
+        if (qrSlot) {
+          qrSlot.innerHTML = qrSvgMarkup;
+        }
+
+        var contactsSlot = fragment.querySelector('[data-slot="contacts"]');
+        if (contactsSlot) {
+          contactsSlot.innerHTML = '';
+          WEDDING_DETAILS.contacts.forEach(function (c) {
+            var line = document.createElement('div');
+            line.className = 'contact-line';
+            line.textContent = c.name + ' ' + c.phone;
+            contactsSlot.appendChild(line);
+          });
+        }
+        return fragment;
+      }
+
+      function buildFrontCard() {
+        var tpl = document.getElementById('tpl-front-card');
+        var frag = tpl.content.cloneNode(true);
+        populateCard(frag);
+        return frag.firstElementChild;
+      }
+
+      function buildBackCard() {
+        var tpl = document.getElementById('tpl-back-card');
+        var frag = tpl.content.cloneNode(true);
+        populateCard(frag);
+        return frag.firstElementChild;
+      }
+
+      function createCropMarksSvg() {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('class', 'crop-marks-overlay');
+        svg.setAttribute('viewBox', '0 0 210 297');
+        svg.setAttribute('aria-hidden', 'true');
+
+        var lines = [
+          // Top & bottom center vertical cut marks (x = 105)
+          [105, 0, 105, 4.5],
+          [105, 292.5, 105, 297],
+          // Left & right middle horizontal cut marks (y = 148.5)
+          [0, 148.5, 4.5, 148.5],
+          [205.5, 148.5, 210, 148.5],
+          // Center crosshair at (105, 148.5)
+          [101, 148.5, 109, 148.5],
+          [105, 144.5, 105, 152.5],
+          // Subtle corner trim ticks along top (y = 0.5) & bottom (y = 296.5)
+          [0, 0.5, 3.5, 0.5],
+          [206.5, 0.5, 210, 0.5],
+          [0, 296.5, 3.5, 296.5],
+          [206.5, 296.5, 210, 296.5]
+        ];
+
+        lines.forEach(function (coords) {
+          var line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', coords[0]);
+          line.setAttribute('y1', coords[1]);
+          line.setAttribute('x2', coords[2]);
+          line.setAttribute('y2', coords[3]);
+          line.setAttribute('stroke', 'rgba(109, 29, 70, 0.45)');
+          line.setAttribute('stroke-width', '0.25');
+          svg.appendChild(line);
+        });
+
+        return svg;
+      }
+
+      function createA4Sheet(cards, captionText) {
+        var wrap = document.createElement('div');
+        wrap.className = 'sheet-wrap';
+
+        var caption = document.createElement('div');
+        caption.className = 'preview-caption';
+        caption.textContent = captionText;
+        wrap.appendChild(caption);
+
+        var sheet = document.createElement('div');
+        sheet.className = 'a4-sheet';
+
+        var grid = document.createElement('div');
+        grid.className = 'a4-grid';
+        cards.forEach(function (cardEl) {
+          grid.appendChild(cardEl);
+        });
+
+        sheet.appendChild(grid);
+        sheet.appendChild(createCropMarksSvg());
+        wrap.appendChild(sheet);
+        return wrap;
+      }
+
+      function renderStages() {
+        // 1. A6 Stage (Front + Back side-by-side)
+        var a6Stage = document.getElementById('a6-stage');
+        var frontWrap = document.createElement('div');
+        frontWrap.className = 'card-wrap';
+        frontWrap.innerHTML = '<div class="preview-caption">Front · Page 1 (105 × 148 mm)</div>';
+        frontWrap.appendChild(buildFrontCard());
+
+        var backWrap = document.createElement('div');
+        backWrap.className = 'card-wrap';
+        backWrap.innerHTML = '<div class="preview-caption">Back · Page 2 (105 × 148 mm)</div>';
+        backWrap.appendChild(buildBackCard());
+
+        a6Stage.appendChild(frontWrap);
+        a6Stage.appendChild(backWrap);
+
+        // 2. 4-up A4 Duplex Stage (Sheet 1: 4x Front, Sheet 2: 4x Back)
+        var a4DuplexStage = document.getElementById('a4-duplex-stage');
+        a4DuplexStage.appendChild(
+          createA4Sheet(
+            [buildFrontCard(), buildFrontCard(), buildFrontCard(), buildFrontCard()],
+            'A4 Sheet 1 · 4× Front (210 × 297 mm)'
+          )
+        );
+        a4DuplexStage.appendChild(
+          createA4Sheet(
+            [buildBackCard(), buildBackCard(), buildBackCard(), buildBackCard()],
+            'A4 Sheet 2 · 4× Back (210 × 297 mm)'
+          )
+        );
+
+        // 3. 4-up A4 Mixed Test Stage (2x Front top row + 2x Back bottom row)
+        var a4MixedStage = document.getElementById('a4-mixed-stage');
+        a4MixedStage.appendChild(
+          createA4Sheet(
+            [buildFrontCard(), buildFrontCard(), buildBackCard(), buildBackCard()],
+            'A4 Test Sheet · 2× Front + 2× Back (210 × 297 mm)'
+          )
+        );
+      }
+
+      function setMode(mode) {
+        if (!MODE_CONFIG.hasOwnProperty(mode)) {
+          mode = 'a6';
+        }
+        document.body.setAttribute('data-print-mode', mode);
+        document.getElementById('print-page-style').textContent = MODE_CONFIG[mode].pageRule;
+        document.getElementById('print-hint').innerHTML = MODE_CONFIG[mode].hint;
+
+        var buttons = document.querySelectorAll('.mode-btn');
+        for (var i = 0; i < buttons.length; i++) {
+          var isMatch = buttons[i].getAttribute('data-mode') === mode;
+          buttons[i].classList.toggle('is-active', isMatch);
+        }
+      }
+
+      renderStages();
+
+      var params = new URLSearchParams(window.location.search);
+      var initialMode = params.get('mode') || 'a6';
+      setMode(initialMode);
+
+      document.querySelectorAll('.mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setMode(btn.getAttribute('data-mode'));
+        });
+      });
+
+      document.getElementById('print-btn').addEventListener('click', function () {
+        window.print();
+      });
+    })();
+  </script>
+</body>
+</html>
