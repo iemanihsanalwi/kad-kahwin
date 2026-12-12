@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Check,
+  CheckCircle2,
   Copy,
   ExternalLink,
   MapPin,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { WeddingConfig } from '../types/config';
+import type { RsvpAttendance, RsvpRecord } from '../types/rsvp';
 import type { DockTabId } from './BottomDock';
 import { generateQrSvgSafe } from '../lib/qr';
 
@@ -46,17 +48,23 @@ export function DockDrawers({
   restoreFocusTo,
 }: DockDrawersProps) {
   const [guestName, setGuestName] = useState('');
-  const [attendance, setAttendance] = useState<'Hadir' | 'Tidak Hadir'>('Hadir');
+  const [phone, setPhone] = useState('');
+  const [attendance, setAttendance] = useState<RsvpAttendance>('Hadir');
   const [pax, setPax] = useState(2);
   const [ucapan, setUcapan] = useState('');
-  const [recipientWa, setRecipientWa] = useState(
-    () => config.contacts[1]?.whatsapp || config.contacts[0]?.whatsapp || '',
-  );
+  const [websiteHp, setWebsiteHp] = useState('');
+  const [rsvpSubmitting, setRsvpSubmitting] = useState(false);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
+  const [rsvpResult, setRsvpResult] = useState<{ updated: boolean; record: RsvpRecord } | null>(null);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
+  const rsvpEditBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevTabRef = useRef<DockTabId | null>(null);
+  const prevRsvpResultRef = useRef(false);
 
   const qrResult = useMemo(
     () =>
@@ -68,13 +76,6 @@ export function DockDrawers({
       }),
     [config.event.locationUrl],
   );
-
-  // Sync default WhatsApp recipient when config loads
-  useEffect(() => {
-    if (!config.contacts.some((c) => c.whatsapp === recipientWa)) {
-      setRecipientWa(config.contacts[1]?.whatsapp || config.contacts[0]?.whatsapp || '');
-    }
-  }, [config.contacts, recipientWa]);
 
   // Manage modal focus lifecycle: move focus into dialog on open and on direct tab switch, restore on close
   useEffect(() => {
@@ -89,6 +90,21 @@ export function DockDrawers({
     }
     prevTabRef.current = activeTab;
   }, [activeTab, restoreFocusTo]);
+
+  // Keep focus anchored inside dialog when RSVP switches between form and confirmation card
+  useEffect(() => {
+    const hasResult = Boolean(rsvpResult);
+    if (activeTab === 'rsvp' && prevTabRef.current === 'rsvp' && hasResult !== prevRsvpResultRef.current) {
+      window.requestAnimationFrame(() => {
+        if (hasResult) {
+          rsvpEditBtnRef.current?.focus({ preventScroll: true });
+        } else {
+          nameInputRef.current?.focus({ preventScroll: true });
+        }
+      });
+    }
+    prevRsvpResultRef.current = hasResult;
+  }, [activeTab, rsvpResult]);
 
   // Keyboard Escape close + Tab/Shift+Tab focus trap
   useEffect(() => {
@@ -114,10 +130,16 @@ export function DockDrawers({
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (!activeEl || !panelRef.current.contains(activeEl)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      if (e.shiftKey && activeEl === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && activeEl === last) {
         e.preventDefault();
         first.focus();
       }
@@ -131,15 +153,93 @@ export function DockDrawers({
 
   if (!activeTab) return null;
 
-  const buildWhatsappHref = () => {
-    const cleanName = guestName.trim() || 'Tetamu Jemputan';
-    const lines = [
-      `Assalamualaikum, saya *${cleanName}* ingin mengesahkan kehadiran ke Majlis ${config.event.title} ${config.couple.shortName1} & ${config.couple.shortName2}:`,
-      `- Status: *${attendance}*`,
-      ...(attendance === 'Hadir' ? [`- Bilangan Tetamu: *${pax} orang*`] : []),
-      ...(ucapan.trim() ? [`- Ucapan: ${ucapan.trim()}`] : []),
-    ];
-    return `https://wa.me/${recipientWa}?text=${encodeURIComponent(lines.join('\n'))}`;
+  const isPhoneValid = (raw: string): boolean => {
+    const compact = raw.trim().replace(/[\s\-().]/g, '');
+    if (!/^\+?\d+$/.test(compact)) return false;
+    let digits = compact.startsWith('+') ? compact.slice(1) : compact;
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    if (digits.startsWith('0')) digits = `60${digits.slice(1)}`;
+    return digits.length >= 8 && digits.length <= 15;
+  };
+
+  const handleSubmitRsvp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (rsvpSubmitting) return;
+
+    const cleanName = guestName.trim().replace(/\s+/g, ' ');
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setRsvpError('Sila masukkan nama penuh anda (sekurang-kurangnya 2 aksara).');
+      nameInputRef.current?.focus();
+      return;
+    }
+
+    const cleanPhone = phone.trim();
+    if (!cleanPhone || cleanPhone.length > 30 || !isPhoneValid(cleanPhone)) {
+      setRsvpError('Sila masukkan nombor telefon yang sah (8 hingga 15 digit).');
+      phoneInputRef.current?.focus();
+      return;
+    }
+
+    setRsvpSubmitting(true);
+    setRsvpError(null);
+
+    try {
+      const response = await fetch('/api/rsvp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          phone: cleanPhone,
+          attendance,
+          pax: attendance === 'Hadir' ? pax : 0,
+          ucapan: ucapan.trim(),
+          website: websiteHp,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        updated?: boolean;
+        record?: RsvpRecord;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.ok) {
+        setRsvpError(payload.error || 'Maaf, rekod RSVP gagal dihantar. Sila cuba lagi.');
+        return;
+      }
+
+      const fallbackRecord: RsvpRecord = {
+        id: 0,
+        name: cleanName,
+        phone: cleanPhone,
+        attendance,
+        pax: attendance === 'Hadir' ? pax : 0,
+        ucapan: ucapan.trim(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      setRsvpResult({
+        updated: Boolean(payload.updated),
+        record: payload.record ?? fallbackRecord,
+      });
+    } catch {
+      setRsvpError('Tidak dapat menghubungi pelayan. Sila semak sambungan internet dan cuba lagi.');
+    } finally {
+      setRsvpSubmitting(false);
+    }
+  };
+
+  const handleResetRsvpForm = () => {
+    setGuestName('');
+    setPhone('');
+    setAttendance('Hadir');
+    setPax(2);
+    setUcapan('');
+    setWebsiteHp('');
+    setRsvpError(null);
+    setRsvpResult(null);
   };
 
   const handleCopyAccount = async () => {
@@ -340,135 +440,231 @@ export function DockDrawers({
           )}
 
           {activeTab === 'rsvp' && (
-            <div className="rounded-xl border border-ui-border bg-white p-3.5 space-y-3.5">
-              <div>
-                <label
-                  htmlFor="rsvp-guest-name"
-                  className="block font-sans text-micro font-semibold text-charcoal mb-1"
-                >
-                  Nama Tetamu
-                </label>
-                <input
-                  id="rsvp-guest-name"
-                  type="text"
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="Contoh: Encik Ahmad & Keluarga"
-                  className="focus-ring min-h-[44px] w-full rounded-lg border border-ui-border bg-card-bg px-3 py-2 font-body-card text-ui text-charcoal placeholder:text-placeholder focus:border-plum"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {(['Hadir', 'Tidak Hadir'] as const).map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    aria-pressed={attendance === status}
-                    onClick={() => setAttendance(status)}
-                    className={`focus-ring min-h-[44px] rounded-lg border font-sans text-caption font-semibold transition cursor-pointer ${
-                      attendance === status
-                        ? 'border-plum bg-plum text-white'
-                        : 'border-ui-border bg-card-bg text-charcoal'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-
-              {attendance === 'Hadir' && (
-                <div>
-                  <span
-                    id="rsvp-pax-label"
-                    className="block font-sans text-micro font-semibold text-charcoal mb-1.5"
-                  >
-                    Bilangan Tetamu
-                  </span>
-                  <div role="group" aria-labelledby="rsvp-pax-label" className="grid grid-cols-5 gap-2">
-                    {[1, 2, 3, 4, 5].map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        aria-pressed={pax === num}
-                        onClick={() => setPax(num)}
-                        className={`focus-ring min-h-[44px] rounded-lg border font-sans text-ui font-semibold transition cursor-pointer ${
-                          pax === num
-                            ? 'border-olive bg-olive text-white'
-                            : 'border-ui-border bg-card-bg text-charcoal'
-                        }`}
-                      >
-                        {num}
-                      </button>
-                    ))}
+            rsvpResult ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-ui-border bg-white p-4 space-y-3"
+              >
+                <div className="flex items-start gap-2.5 text-olive">
+                  <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <div className="font-serif-card text-title font-bold text-charcoal">
+                      {rsvpResult.updated
+                        ? 'RSVP anda telah dikemas kini.'
+                        : 'Terima kasih! RSVP anda telah direkodkan.'}
+                    </div>
+                    <p className="mt-0.5 mb-0 font-body-card text-caption text-muted">
+                      Rekod kehadiran anda telah disimpan oleh pihak tuan rumah.
+                    </p>
                   </div>
                 </div>
-              )}
 
-              <div>
-                <label
-                  htmlFor="rsvp-ucapan"
-                  className="block font-sans text-micro font-semibold text-charcoal mb-1"
-                >
-                  Ucapan Ringkas
-                </label>
-                <textarea
-                  id="rsvp-ucapan"
-                  rows={2}
-                  value={ucapan}
-                  onChange={(e) => setUcapan(e.target.value)}
-                  placeholder="Selamat pengantin baru, semoga kekal bahagia hingga ke Jannah."
-                  className="focus-ring min-h-[56px] w-full rounded-lg border border-ui-border bg-card-bg px-3 py-2 font-body-card text-caption text-charcoal placeholder:text-placeholder focus:border-plum"
-                />
-              </div>
+                <dl className="m-0 rounded-lg border border-studio-border bg-card-bg p-3 space-y-2 font-sans text-caption">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Nama</dt>
+                    <dd className="m-0 font-semibold text-charcoal text-right">
+                      {rsvpResult.record.name}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">No. Telefon</dt>
+                    <dd className="m-0 font-semibold text-charcoal text-right">
+                      {rsvpResult.record.phone}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted">Kehadiran</dt>
+                    <dd className="m-0 font-semibold text-plum text-right">
+                      {rsvpResult.record.attendance}
+                    </dd>
+                  </div>
+                  {rsvpResult.record.attendance === 'Hadir' && (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted">Bilangan Tetamu</dt>
+                      <dd className="m-0 font-semibold text-charcoal text-right">
+                        {rsvpResult.record.pax} orang
+                      </dd>
+                    </div>
+                  )}
+                  {rsvpResult.record.ucapan && (
+                    <div className="border-t border-studio-border pt-2">
+                      <dt className="text-muted text-micro">Ucapan</dt>
+                      <dd className="m-0 mt-0.5 font-body-card text-charcoal">
+                        {rsvpResult.record.ucapan}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
 
-              <div>
-                <span
-                  id="rsvp-recipient-label"
-                  className="block font-sans text-micro font-semibold text-charcoal mb-1.5"
-                >
-                  Hantar Kepada (WhatsApp)
-                </span>
-                {config.contacts.length === 0 ? (
-                  <p className="m-0 font-body-card text-caption text-muted">
-                    Tiada kenalan dikonfigurasikan.
-                  </p>
-                ) : (
-                  <div
-                    role="group"
-                    aria-labelledby="rsvp-recipient-label"
-                    className="grid grid-cols-1 gap-2"
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    ref={rsvpEditBtnRef}
+                    type="button"
+                    onClick={() => setRsvpResult(null)}
+                    className="focus-ring min-h-[44px] rounded-lg border border-plum bg-white px-3 font-sans text-caption font-semibold text-plum transition hover:bg-plum/5 cursor-pointer"
                   >
-                    {config.contacts.map((person) => (
-                      <button
-                        key={person.whatsapp}
-                        type="button"
-                        aria-pressed={recipientWa === person.whatsapp}
-                        onClick={() => setRecipientWa(person.whatsapp)}
-                        className={`focus-ring min-h-[44px] rounded-lg border px-3 py-2 text-left font-sans text-caption font-semibold transition cursor-pointer ${
-                          recipientWa === person.whatsapp
-                            ? 'border-plum bg-plum/10 text-plum'
-                            : 'border-ui-border bg-card-bg text-charcoal'
-                        }`}
-                      >
-                        {person.name} · {person.phone}
-                      </button>
-                    ))}
+                    Kemas Kini RSVP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetRsvpForm}
+                    className="focus-ring min-h-[44px] rounded-lg border border-ui-border bg-card-bg px-3 font-sans text-caption font-semibold text-charcoal transition hover:border-plum hover:text-plum cursor-pointer"
+                  >
+                    Rekod Tetamu Lain
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmitRsvp}
+                noValidate
+                className="rounded-xl border border-ui-border bg-white p-3.5 space-y-3.5"
+              >
+                <input
+                  type="text"
+                  name="website"
+                  value={websiteHp}
+                  onChange={(e) => setWebsiteHp(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="sr-only"
+                />
+
+                <div>
+                  <label
+                    htmlFor="rsvp-guest-name"
+                    className="block font-sans text-micro font-semibold text-charcoal mb-1"
+                  >
+                    Nama Penuh *
+                  </label>
+                  <input
+                    ref={nameInputRef}
+                    id="rsvp-guest-name"
+                    type="text"
+                    required
+                    autoComplete="name"
+                    disabled={rsvpSubmitting}
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="Contoh: Encik Ahmad Bin Ali"
+                    className="focus-ring min-h-[44px] w-full rounded-lg border border-ui-border bg-card-bg px-3 py-2 font-body-card text-ui text-charcoal placeholder:text-placeholder focus:border-plum disabled:opacity-50"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="rsvp-phone"
+                    className="block font-sans text-micro font-semibold text-charcoal mb-1"
+                  >
+                    Nombor Telefon *
+                  </label>
+                  <input
+                    ref={phoneInputRef}
+                    id="rsvp-phone"
+                    type="tel"
+                    inputMode="tel"
+                    required
+                    autoComplete="tel"
+                    disabled={rsvpSubmitting}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Contoh: 012-345 6789"
+                    className="focus-ring min-h-[44px] w-full rounded-lg border border-ui-border bg-card-bg px-3 py-2 font-body-card text-ui text-charcoal placeholder:text-placeholder focus:border-plum disabled:opacity-50"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {(['Hadir', 'Tidak Hadir'] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      disabled={rsvpSubmitting}
+                      aria-pressed={attendance === status}
+                      onClick={() => setAttendance(status)}
+                      className={`focus-ring min-h-[44px] rounded-lg border font-sans text-caption font-semibold transition cursor-pointer disabled:opacity-50 ${
+                        attendance === status
+                          ? 'border-plum bg-plum text-white'
+                          : 'border-ui-border bg-card-bg text-charcoal'
+                      }`}
+                    >
+                      {status}
+                    </button>
+                  ))}
+                </div>
+
+                {attendance === 'Hadir' && (
+                  <div>
+                    <span
+                      id="rsvp-pax-label"
+                      className="block font-sans text-micro font-semibold text-charcoal mb-1.5"
+                    >
+                      Bilangan Tetamu
+                    </span>
+                    <div role="group" aria-labelledby="rsvp-pax-label" className="grid grid-cols-5 gap-2">
+                      {[1, 2, 3, 4, 5].map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          disabled={rsvpSubmitting}
+                          aria-pressed={pax === num}
+                          onClick={() => setPax(num)}
+                          className={`focus-ring min-h-[44px] rounded-lg border font-sans text-ui font-semibold transition cursor-pointer disabled:opacity-50 ${
+                            pax === num
+                              ? 'border-olive bg-olive text-white'
+                              : 'border-ui-border bg-card-bg text-charcoal'
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
-              </div>
 
-              <a
-                href={buildWhatsappHref()}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Hantar RSVP melalui WhatsApp di tab baharu"
-                className="focus-ring flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-plum px-4 font-sans text-caption font-semibold text-white shadow-[0_4px_12px_rgba(109,29,70,0.25)] transition hover:brightness-110"
-              >
-                <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Hantar RSVP melalui WhatsApp</span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </a>
-            </div>
+                <div>
+                  <label
+                    htmlFor="rsvp-ucapan"
+                    className="block font-sans text-micro font-semibold text-charcoal mb-1"
+                  >
+                    Ucapan Ringkas
+                  </label>
+                  <textarea
+                    id="rsvp-ucapan"
+                    rows={2}
+                    maxLength={400}
+                    disabled={rsvpSubmitting}
+                    value={ucapan}
+                    onChange={(e) => setUcapan(e.target.value)}
+                    placeholder="Selamat pengantin baru, semoga kekal bahagia hingga ke Jannah."
+                    className="focus-ring min-h-[56px] w-full rounded-lg border border-ui-border bg-card-bg px-3 py-2 font-body-card text-caption text-charcoal placeholder:text-placeholder focus:border-plum disabled:opacity-50"
+                  />
+                </div>
+
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  aria-atomic="true"
+                  className={
+                    rsvpError
+                      ? 'rounded-lg border border-plum bg-plum/5 px-3 py-2 font-sans text-micro font-semibold text-plum'
+                      : 'sr-only'
+                  }
+                >
+                  {rsvpError ?? ''}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={rsvpSubmitting}
+                  className="focus-ring flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-plum px-4 font-sans text-caption font-semibold text-white shadow-[0_4px_12px_rgba(109,29,70,0.25)] transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{rsvpSubmitting ? 'Menghantar...' : 'Hantar RSVP'}</span>
+                </button>
+              </form>
+            )
           )}
 
           {activeTab === 'salamkaut' && (

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ClipboardList,
   Download,
   FileText,
   Images,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { WeddingConfig } from '../types/config';
 import { SCENE_ASSETS, SCENE_CHAPTERS } from '../types/stage';
+import { AdminRsvpPanel } from '../components/AdminRsvpPanel';
 import { StationeryStage } from '../components/StationeryStage';
 import { SceneOverlays } from '../components/SceneOverlays';
 import { generateQrSvgSafe } from '../lib/qr';
@@ -27,23 +29,19 @@ import {
   type ExportPdfFormat,
 } from '../lib/exporter';
 
-const SESSION_KEY = 'kad_admin_unlocked';
+type AdminSection = 'rsvp' | 'eksport';
 
 interface AdminStudioProps {
   config: WeddingConfig;
 }
 
 export default function AdminStudio({ config }: AdminStudioProps) {
-  const [unlocked, setUnlocked] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [unlocked, setUnlocked] = useState<boolean | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
+  const [activeSection, setActiveSection] = useState<AdminSection>('rsvp');
   const [stageReady, setStageReady] = useState(false);
   const [activeKeyframeIdx, setActiveKeyframeIdx] = useState(0);
   const [imageFormat, setImageFormat] = useState<ExportImageFormat>('png');
@@ -55,48 +53,97 @@ export default function AdminStudio({ config }: AdminStudioProps) {
   const [exportError, setExportError] = useState<string | null>(null);
 
   const overlayRef = useRef<HTMLDivElement | null>(null);
+  const sectionTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const handleUnauthorized = useCallback(() => {
+    setUnlocked(false);
+  }, []);
+
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = `Studio Eksport Admin · ${config.couple.shortName1} & ${config.couple.shortName2}`;
+    document.title = `Panel Admin · ${config.couple.shortName1} & ${config.couple.shortName2}`;
     return () => {
       document.title = prevTitle;
     };
   }, [config.couple.shortName1, config.couple.shortName2]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((data: { authenticated?: boolean }) => {
+        if (active) setUnlocked(Boolean(data?.authenticated));
+      })
+      .catch(() => {
+        if (active) setUnlocked(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const qrValidationError = useMemo(() => {
     if (!qrOverrideUrl.trim() || qrOverrideImage) return null;
     return generateQrSvgSafe(qrOverrideUrl.trim()).error;
   }, [qrOverrideUrl, qrOverrideImage]);
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pinInput.trim() === config.admin.pin) {
-      try {
-        sessionStorage.setItem(SESSION_KEY, '1');
-      } catch {
-        // Ignore storage errors in restricted browser modes
+    if (authBusy) return;
+    const candidate = pinInput.trim();
+    if (!candidate) {
+      setPinError('Sila masukkan kod PIN admin.');
+      return;
+    }
+
+    setAuthBusy(true);
+    setPinError('');
+    try {
+      const res = await fetch('/api/admin/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ pin: candidate }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        authenticated?: boolean;
+        error?: string;
+      };
+      if (res.ok && data.authenticated) {
+        setUnlocked(true);
+        setPinInput('');
+        setPinError('');
+      } else {
+        setPinError(data.error || 'Kod PIN tidak sah. Sila cuba lagi.');
       }
-      setUnlocked(true);
-      setPinError('');
-    } else {
-      setPinError('Kod PIN tidak sah. Sila cuba lagi.');
+    } catch {
+      setPinError('Tidak dapat menyemak PIN. Sila pastikan pelayan Cloudflare aktif.');
+    } finally {
+      setAuthBusy(false);
     }
   };
 
-  const handleLock = () => {
+  const handleLock = async () => {
+    if (busyLabel || authBusy) return;
+    setAuthBusy(true);
     try {
-      sessionStorage.removeItem(SESSION_KEY);
+      await fetch('/api/admin/session', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
     } catch {
-      // Ignore storage errors
+      // Proceed resetting client state cleanly
+    } finally {
+      setAuthBusy(false);
+      setUnlocked(false);
+      setStageReady(false);
+      setPinInput('');
+      setPinError('');
+      setStatusMessage(null);
+      setExportError(null);
     }
-    setUnlocked(false);
-    setPinInput('');
-    setPinError('');
-    setStatusMessage(null);
-    setExportError(null);
   };
 
   const handleQrFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -238,6 +285,20 @@ export default function AdminStudio({ config }: AdminStudioProps) {
     }
   };
 
+  if (unlocked === null) {
+    return (
+      <div className="min-h-screen bg-studio-bg flex items-center justify-center p-5">
+        <div
+          role="status"
+          aria-live="polite"
+          className="frosted-chrome rounded-2xl border border-ui-border px-6 py-5 font-sans text-caption text-charcoal shadow-[0_14px_34px_rgba(34,24,28,0.14)]"
+        >
+          Menyemak sesi admin...
+        </div>
+      </div>
+    );
+  }
+
   if (!unlocked) {
     return (
       <div className="min-h-screen bg-studio-bg flex items-center justify-center p-5">
@@ -250,7 +311,7 @@ export default function AdminStudio({ config }: AdminStudioProps) {
         <main className="w-full max-w-sm">
           <form
             onSubmit={handleUnlock}
-            aria-label="Log masuk Studio Eksport Admin"
+            aria-label="Log masuk Panel Admin"
             className="frosted-chrome w-full rounded-2xl border border-ui-border p-6 shadow-[0_14px_34px_rgba(34,24,28,0.14)]"
           >
             <div className="flex items-center gap-3 text-plum">
@@ -259,7 +320,7 @@ export default function AdminStudio({ config }: AdminStudioProps) {
               </div>
               <div>
                 <h1 className="m-0 font-serif-card text-title font-bold">
-                  Studio Eksport Admin
+                  Panel Admin
                 </h1>
                 <p className="m-0 font-sans text-micro text-muted">
                   {config.couple.shortName1} &amp; {config.couple.shortName2} · {config.siteUrl}
@@ -279,15 +340,16 @@ export default function AdminStudio({ config }: AdminStudioProps) {
                 type="password"
                 inputMode="numeric"
                 autoFocus
+                disabled={authBusy}
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
                 placeholder="••••••"
                 aria-invalid={Boolean(pinError)}
                 aria-describedby="admin-pin-note admin-pin-error"
-                className="focus-ring min-h-[44px] w-full rounded-lg border border-ui-border bg-white px-3.5 py-2.5 font-sans text-body tracking-[0.2em] text-charcoal placeholder:text-placeholder focus:border-plum"
+                className="focus-ring min-h-[44px] w-full rounded-lg border border-ui-border bg-white px-3.5 py-2.5 font-sans text-body tracking-[0.2em] text-charcoal placeholder:text-placeholder focus:border-plum disabled:opacity-50"
               />
               <p id="admin-pin-note" className="mt-1.5 mb-0 font-sans text-micro text-muted">
-                Kod PIN untuk akses pantas pelayar sahaja.
+                Pengesahan PIN disemak oleh pelayan Cloudflare.
               </p>
               <div
                 id="admin-pin-error"
@@ -302,9 +364,10 @@ export default function AdminStudio({ config }: AdminStudioProps) {
 
             <button
               type="submit"
-              className="focus-ring mt-3 min-h-[44px] w-full rounded-lg bg-plum font-sans text-caption font-semibold text-white shadow-[0_2px_6px_rgba(109,29,70,0.25)] transition hover:brightness-110 cursor-pointer"
+              disabled={authBusy}
+              className="focus-ring mt-3 min-h-[44px] w-full rounded-lg bg-plum font-sans text-caption font-semibold text-white shadow-[0_2px_6px_rgba(109,29,70,0.25)] transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              Buka Studio Eksport
+              {authBusy ? 'Menyemak PIN...' : 'Buka Panel Admin'}
             </button>
 
             <div className="mt-4 flex items-center justify-between gap-2 font-sans text-micro text-muted">
@@ -331,90 +394,195 @@ export default function AdminStudio({ config }: AdminStudioProps) {
 
   const activeChapter = SCENE_CHAPTERS[activeKeyframeIdx] ?? SCENE_CHAPTERS[0];
 
+  const handleSectionChange = (section: AdminSection) => {
+    if (busyLabel || section === activeSection) return;
+    if (section === 'rsvp') {
+      setStageReady(false);
+    }
+    setActiveSection(section);
+  };
+
+  const handleSectionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (busyLabel) return;
+    const sections: AdminSection[] = ['rsvp', 'eksport'];
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      nextIdx = (index + 1) % sections.length;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = sections.length - 1;
+    }
+    if (nextIdx !== null) {
+      e.preventDefault();
+      handleSectionChange(sections[nextIdx]);
+      sectionTabRefs.current[nextIdx]?.focus();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-studio-bg text-charcoal">
       <a
-        href="#admin-stage-panel"
+        href={activeSection === 'rsvp' ? '#admin-rsvp-main' : '#admin-export-main'}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-plum focus:px-4 focus:py-2.5 focus:font-sans focus:text-caption focus:font-semibold focus:text-white focus:outline-2 focus:outline-offset-2 focus:outline-plum"
       >
-        Langkau ke pratonton kad
+        Langkau ke kandungan admin
       </a>
 
       {/* Header Toolbar */}
-      <header className="frosted-chrome sticky top-0 z-40 border-b border-ui-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 font-serif-card text-title font-bold text-plum">
-            {config.event.title} · {config.couple.shortName1} &amp; {config.couple.shortName2}
-          </h1>
-          <div className="font-sans text-micro text-muted">
-            Studio Eksport 1080×1920 &amp; PDF 6 Halaman
+      <header className="frosted-chrome sticky top-0 z-40 border-b border-ui-border px-4 py-2.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="m-0 font-serif-card text-title font-bold text-plum">
+              {config.event.title} · {config.couple.shortName1} &amp; {config.couple.shortName2}
+            </h1>
+            <div className="font-sans text-micro text-muted">
+              {activeSection === 'rsvp'
+                ? 'Rekod Kehadiran Tetamu (Cloudflare D1)'
+                : 'Studio Eksport 1080×1920 & PDF 6 Halaman'}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="tablist"
+              aria-label="Bahagian panel admin"
+              className="inline-flex flex-wrap gap-2 rounded-xl border border-ui-border bg-[#F2EFEA] p-1"
+            >
+              <button
+                id="admin-tab-rsvp"
+                ref={(el) => {
+                  sectionTabRefs.current[0] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={activeSection === 'rsvp'}
+                aria-controls="admin-rsvp-main"
+                tabIndex={activeSection === 'rsvp' ? 0 : -1}
+                disabled={Boolean(busyLabel)}
+                onKeyDown={(e) => handleSectionKeyDown(e, 0)}
+                onClick={() => handleSectionChange('rsvp')}
+                className={`focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 font-sans text-micro transition cursor-pointer disabled:opacity-50 ${
+                  activeSection === 'rsvp'
+                    ? 'bg-plum text-white font-semibold'
+                    : 'text-charcoal font-medium hover:bg-plum/10'
+                }`}
+              >
+                <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Senarai RSVP</span>
+              </button>
+              <button
+                id="admin-tab-eksport"
+                ref={(el) => {
+                  sectionTabRefs.current[1] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={activeSection === 'eksport'}
+                aria-controls="admin-export-main"
+                tabIndex={activeSection === 'eksport' ? 0 : -1}
+                disabled={Boolean(busyLabel)}
+                onKeyDown={(e) => handleSectionKeyDown(e, 1)}
+                onClick={() => handleSectionChange('eksport')}
+                className={`focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 font-sans text-micro transition cursor-pointer disabled:opacity-50 ${
+                  activeSection === 'eksport'
+                    ? 'bg-plum text-white font-semibold'
+                    : 'text-charcoal font-medium hover:bg-plum/10'
+                }`}
+              >
+                <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Studio Eksport</span>
+              </button>
+            </div>
+
+            <a
+              href="/"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ui-border bg-white px-3 font-sans text-micro font-medium text-charcoal hover:border-plum hover:text-plum"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Kad Digital</span>
+            </a>
+
+            <a
+              href="/print/"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ui-border bg-white px-3 font-sans text-micro font-medium text-charcoal hover:border-plum hover:text-plum"
+            >
+              <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Kad Fizikal A6</span>
+            </a>
+
+            <button
+              type="button"
+              disabled={Boolean(busyLabel) || authBusy}
+              onClick={() => void handleLock()}
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ui-border bg-white px-3 font-sans text-micro font-medium text-charcoal hover:border-plum hover:text-plum cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Kunci Semula</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="tablist"
-            aria-label="Pilih adegan kad"
-            className="inline-flex flex-wrap gap-2 rounded-xl border border-ui-border bg-[#F2EFEA] p-1"
-          >
-            {SCENE_CHAPTERS.map((ch, idx) => {
-              const isActive = activeKeyframeIdx === ch.index;
-              return (
-                <button
-                  key={ch.id}
-                  id={`scene-tab-${ch.index}`}
-                  ref={(el) => {
-                    tabRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls="admin-stage-panel"
-                  tabIndex={isActive ? 0 : -1}
-                  disabled={Boolean(busyLabel)}
-                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  onClick={() => setActiveKeyframeIdx(ch.index)}
-                  className={`focus-ring min-h-[44px] rounded-lg px-3 font-sans text-micro transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                    isActive
-                      ? 'bg-plum text-white font-semibold'
-                      : 'text-charcoal font-medium hover:bg-plum/10'
-                  }`}
-                >
-                  {ch.index}. {ch.label}
-                </button>
-              );
-            })}
+        {activeSection === 'eksport' && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div
+              role="tablist"
+              aria-label="Pilih adegan kad"
+              className="inline-flex flex-wrap gap-2 rounded-xl border border-ui-border bg-[#F2EFEA] p-1"
+            >
+              {SCENE_CHAPTERS.map((ch, idx) => {
+                const isActive = activeKeyframeIdx === ch.index;
+                return (
+                  <button
+                    key={ch.id}
+                    id={`scene-tab-${ch.index}`}
+                    ref={(el) => {
+                      tabRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls="admin-stage-panel"
+                    tabIndex={isActive ? 0 : -1}
+                    disabled={Boolean(busyLabel)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    onClick={() => setActiveKeyframeIdx(ch.index)}
+                    className={`focus-ring min-h-[44px] rounded-lg px-3 font-sans text-micro transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      isActive
+                        ? 'bg-plum text-white font-semibold'
+                        : 'text-charcoal font-medium hover:bg-plum/10'
+                    }`}
+                  >
+                    {ch.index}. {ch.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-
-          <a
-            href="/"
-            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ui-border bg-white px-3 font-sans text-micro font-medium text-charcoal hover:border-plum hover:text-plum"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Kad Digital</span>
-          </a>
-
-          <a
-            href="/print/"
-            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ui-border bg-white px-3 font-sans text-micro font-medium text-charcoal hover:border-plum hover:text-plum"
-          >
-            <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Kad Fizikal A6</span>
-          </a>
-
-          <button
-            type="button"
-            disabled={Boolean(busyLabel)}
-            onClick={handleLock}
-            className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ui-border bg-white px-3 font-sans text-micro font-medium text-charcoal hover:border-plum hover:text-plum cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Kunci Semula</span>
-          </button>
-        </div>
+        )}
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-7 grid grid-cols-1 lg:grid-cols-[auto_1fr] gap-8 items-start justify-items-center">
+      {activeSection === 'rsvp' ? (
+        <main
+          id="admin-rsvp-main"
+          role="tabpanel"
+          aria-labelledby="admin-tab-rsvp"
+          tabIndex={-1}
+          className="focus-ring"
+        >
+          <AdminRsvpPanel
+            coupleSlug={`${config.couple.shortName1}-${config.couple.shortName2}`}
+            onUnauthorized={handleUnauthorized}
+          />
+        </main>
+      ) : (
+        <main
+          id="admin-export-main"
+          role="tabpanel"
+          aria-labelledby="admin-tab-eksport"
+          tabIndex={-1}
+          className="focus-ring mx-auto max-w-5xl px-4 py-7 grid grid-cols-1 lg:grid-cols-[auto_1fr] gap-8 items-start justify-items-center"
+        >
         {/* Exact 360x640 (9:16) Compositing Stage */}
         <div className="flex flex-col items-center gap-2">
           <div className="font-sans text-micro font-semibold tracking-[0.04em] text-studio-caption text-center">
@@ -657,6 +825,7 @@ export default function AdminStudio({ config }: AdminStudioProps) {
           </div>
         </div>
       </main>
+      )}
     </div>
   );
 }

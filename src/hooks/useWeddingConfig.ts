@@ -86,9 +86,6 @@ const DEFAULT_CONFIG: WeddingConfig = {
       note: 'Kain kapas lembut dan selesa',
     },
   ],
-  admin: {
-    pin: '037172',
-  },
 };
 
 export function useWeddingConfig(): WeddingConfig {

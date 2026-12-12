@@ -1,3 +1,9 @@
 name = "kad-kahwin"
 pages_build_output_dir = "dist"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-12-12"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kad-kahwin-rsvp"
+database_id = "e7a4ce8a-a47e-4b0f-8e68-8e314eb9b9a9"
+migrations_dir = "migrations"

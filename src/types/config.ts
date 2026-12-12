@@ -65,7 +65,4 @@ export interface WeddingConfig {
     accountHolder: string;
   };
   wishlist: WishlistItem[];
-  admin: {
-    pin: string;
-  };
 }
