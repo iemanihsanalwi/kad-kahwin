@@ -19,7 +19,7 @@ const DEFAULT_CONFIG: WeddingConfig = {
     frontDay: 'Sabtu',
     frontDate: '20 Mac 2027',
     backDate: 'Sabtu, 20 Mac 2027',
-    backTime: '11:30 am - 4:00 pm',
+    backTime: '11:00 am - 4:00 pm',
     venueName: 'Dataran Pachitan',
     venueAddress: 'N151, Kampung Pachitan, 71960 Port Dickson, Negeri Sembilan, Malaysia',
     locationUrl: 'https://maps.app.goo.gl/aXYJXKk8gvvWNszP7',
@@ -35,12 +35,12 @@ const DEFAULT_CONFIG: WeddingConfig = {
   },
   schedule: [
     {
-      time: '11:30 am - 4:00 pm',
+      time: '11:00 am - 4:00 pm',
       title: 'Jamuan Makan',
       note: 'Kehadiran tetamu dan jamuan makan tengah hari',
     },
     {
-      time: '1:30 pm',
+      time: '12:30 pm',
       title: 'Ketibaan Pengantin',
       note: 'Perarakan masuk dan sesi bergambar bersama keluarga',
     },
